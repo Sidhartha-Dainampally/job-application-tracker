@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Job Application Tracker</title>
+  <style>
+    /* Simple reset */
+    *{box-sizing:border-box;font-family:Inter, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial}
+    body{margin:0;background:#f5f7fb;color:#0f1724}
+    .container{max-width:1100px;margin:28px auto;padding:18px}
+
+    header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+    h1{font-size:20px;margin:0}
+    p.lead{margin:4px 0 0;color:#475569}
+
+    .grid{display:grid;grid-template-columns:380px 1fr;gap:18px;margin-top:18px}
+
+    /* Form */
+    .card{background:#fff;border-radius:12px;padding:16px;box-shadow:0 6px 18px rgba(15,23,36,0.06)}
+    label{display:block;font-size:13px;margin-top:10px;color:#374151}
+    input[type=text], input[type=date], select, textarea{width:100%;padding:10px;border-radius:8px;border:1px solid #e6e9ef;margin-top:6px}
+    textarea{min-height:80px;resize:vertical}
+    .row{display:flex;gap:8px}
+    .btn{display:inline-block;padding:10px 12px;border-radius:10px;border:0;background:#0ea5a4;color:white;cursor:pointer}
+    .btn.ghost{background:transparent;color:#0f1724;border:1px solid #e6e9ef}
+    .actions{display:flex;gap:8px;margin-top:12px}
+
+    /* Controls above list */
+    .controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+    .controls > *{background:#fff;padding:8px;border-radius:10px;border:1px solid #eef2f7}
+
+    /* Jobs list */
+    .list{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+    .job{background:#fff;padding:12px;border-radius:10px;box-shadow:0 6px 18px rgba(15,23,36,0.04);border-left:6px solid transparent}
+    .job .meta{display:flex;align-items:center;justify-content:space-between}
+    .company{font-weight:600}
+    .role{color:#475569;font-size:13px;margin-top:6px}
+    .date{font-size:12px;color:#6b7280}
+    .badge{display:inline-block;padding:6px 8px;border-radius:999px;font-size:12px;font-weight:600}
+
+    /* status colors */
+    .status-Applied{background:#eef2ff;color:#3730a3;border-left-color:#60a5fa}
+    .status-Interviewing{background:#fff7ed;color:#92400e;border-left-color:#fb923c}
+    .status-Offer{background:#ecfdf5;color:#065f46;border-left-color:#34d399}
+    .status-Accepted{background:#f0fdf4;color:#064e3b;border-left-color:#10b981}
+    .status-Rejected{background:#fff1f2;color:#831843;border-left-color:#fb7185}
+
+    .job .footer{display:flex;justify-content:space-between;align-items:center;margin-top:12px}
+    .small{font-size:12px;color:#6b7280}
+    .muted{color:#94a3b8}
+
+    /* Responsive */
+    @media (max-width:900px){
+      .grid{grid-template-columns:1fr;}
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>Job Application Tracker</h1>
+        <p class="lead">Manage your job applications — add, edit, search, filter & persist locally.</p>
+      </div>
+      <div class="muted">No backend — data saved to LocalStorage</div>
+    </header>
+
+    <div class="grid">
+      <!-- Form column -->
+      <aside>
+        <div class="card">
+          <h3 id="formTitle">Add Application</h3>
+          <form id="appForm">
+            <input type="hidden" id="jobId">
+            <label>Company</label>
+            <input id="company" type="text" placeholder="e.g., Google" required>
+
+            <label>Role / Position</label>
+            <input id="role" type="text" placeholder="e.g., SDE Intern" required>
+
+            <div class="row">
+              <div style="flex:1">
+                <label>Date Applied</label>
+                <input id="dateApplied" type="date">
+              </div>
+              <div style="width:40%">
+                <label>Status</label>
+                <select id="status">
+                  <option>Applied</option>
+                  <option>Interviewing</option>
+                  <option>Offer</option>
+                  <option>Accepted</option>
+                  <option>Rejected</option>
+                </select>
+              </div>
+            </div>
+
+            <label>Notes</label>
+            <textarea id="notes" placeholder="Optional notes..."></textarea>
+
+            <div class="actions">
+              <button type="submit" class="btn" id="saveBtn">Add</button>
+              <button type="button" class="btn ghost" id="resetBtn">Reset</button>
+            </div>
+
+            <p style="margin-top:10px;font-size:12px;color:#64748b">Tip: Click an entry's Edit to load into the form. Status badges have colour cues.</p>
+          </form>
+        </div>
+
+        <div style="height:12px"></div>
+
+        <div class="card">
+          <h4>Quick Actions</h4>
+          <div style="display:flex;gap:8px;margin-top:8px">
+            <button id="importSample" class="btn ghost">Load Sample Data</button>
+            <button id="clearAll" class="btn ghost">Clear All</button>
+          </div>
+          <p class="small" style="margin-top:8px">Data key: <code>jobApplications</code></p>
+        </div>
+      </aside>
+
+      <!-- List column -->
+      <main>
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+            <div class="controls">
+              <input id="search" placeholder="Search by company or role" style="min-width:220px;padding:8px;border-radius:8px;border:1px solid #eef2f7">
+
+              <select id="filterStatus">
+                <option value="">All statuses</option>
+                <option>Applied</option>
+                <option>Interviewing</option>
+                <option>Offer</option>
+                <option>Accepted</option>
+                <option>Rejected</option>
+              </select>
+
+              <select id="sortBy">
+                <option value="date_desc">Date: New → Old</option>
+                <option value="date_asc">Date: Old → New</option>
+                <option value="company_asc">Company A → Z</option>
+                <option value="company_desc">Company Z → A</option>
+              </select>
+            </div>
+            <div class="muted small" id="countStatus">0 applications</div>
+          </div>
+
+          <hr style="border:none;border-top:1px solid #eef2f7;margin:12px 0">
+
+          <div id="jobsList" class="list"></div>
+
+          <p class="small muted" style="margin-top:10px">Built with HTML, CSS, JS & LocalStorage.</p>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    // LocalStorage key
+    const STORAGE_KEY = 'jobApplications';
+
+    // DOM references
+    const appForm = document.getElementById('appForm');
+    const companyEl = document.getElementById('company');
+    const roleEl = document.getElementById('role');
+    const dateEl = document.getElementById('dateApplied');
+    const statusEl = document.getElementById('status');
+    const notesEl = document.getElementById('notes');
+    const jobIdEl = document.getElementById('jobId');
+    const saveBtn = document.getElementById('saveBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const jobsList = document.getElementById('jobsList');
+    const searchEl = document.getElementById('search');
+    const filterStatusEl = document.getElementById('filterStatus');
+    const sortByEl = document.getElementById('sortBy');
+    const countStatusEl = document.getElementById('countStatus');
+    const importSampleBtn = document.getElementById('importSample');
+    const clearAllBtn = document.getElementById('clearAll');
+
+    // In-memory jobs array
+    let jobs = [];
+
+    // Utilities
+    function uid(){return 'j_'+Math.random().toString(36).slice(2,9)}
+    function saveJobs(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(jobs)); }
+    function loadJobs(){
+      try{
+        const raw = localStorage.getItem(STORAGE_KEY);
+        jobs = raw ? JSON.parse(raw) : [];
+      }catch(e){jobs=[]}
+    }
+
+    function sampleData(){
+      return [
+        {id:uid(),company:'Google',role:'SWE Intern',date:'2025-03-15',status:'Interviewing',notes:'Phone screen passed.'},
+        {id:uid(),company:'Microsoft',role:'Software Engineer',date:'2025-02-20',status:'Applied',notes:'Applied via referral.'},
+        {id:uid(),company:'Stripe',role:'Backend Engineer',date:'2025-01-10',status:'Rejected',notes:'Not a fit.'},
+        {id:uid(),company:'Flipkart',role:'SDE',date:'2025-02-01',status:'Offer',notes:'Waiting for package.'}
+      ];
+    }
+
+    // CRUD
+    function addJob(job){ jobs.push(job); saveJobs(); renderJobs(); }
+    function updateJob(updated){
+      jobs = jobs.map(j=> j.id === updated.id ? updated : j);
+      saveJobs(); renderJobs();
+    }
+    function removeJob(id){ jobs = jobs.filter(j=> j.id!==id); saveJobs(); renderJobs(); }
+
+    // Render
+    function renderJobs(){
+      const q = (searchEl.value||'').toLowerCase().trim();
+      const filter = filterStatusEl.value;
+      const sort = sortByEl.value;
+
+      let list = jobs.slice();
+      if(filter) list = list.filter(j=> j.status === filter);
+      if(q) list = list.filter(j=> (j.company + ' ' + j.role + ' ' + (j.notes||'')).toLowerCase().includes(q));
+
+      // sort
+      if(sort === 'date_desc') list.sort((a,b)=> (b.date||'') .localeCompare(a.date||''));
+      if(sort === 'date_asc') list.sort((a,b)=> (a.date||'') .localeCompare(b.date||''));
+      if(sort === 'company_asc') list.sort((a,b)=> a.company.localeCompare(b.company));
+      if(sort === 'company_desc') list.sort((a,b)=> b.company.localeCompare(a.company));
+
+      // count
+      countStatusEl.textContent = list.length + (list.length===1 ? ' application' : ' applications');
+
+      // render cards
+      jobsList.innerHTML = '';
+      if(list.length === 0){ jobsList.innerHTML = '<div class="muted">No matching applications. Try adding one or load sample data.</div>'; return }
+
+      list.forEach(job=>{
+        const el = document.createElement('div');
+        el.className = 'job status-' + job.status.replace(/\s+/g,'');
+        el.innerHTML = `
+          <div class="meta">
+            <div>
+              <div class="company">${escapeHTML(job.company)}</div>
+              <div class="role">${escapeHTML(job.role)}</div>
+            </div>
+            <div>
+              <div class="badge">${job.status}</div>
+            </div>
+          </div>
+          <div class="date">${job.date ? formatDate(job.date) : ''}</div>
+          <div class="role" style="margin-top:8px">${escapeHTML(job.notes || '')}</div>
+          <div class="footer">
+            <div class="small">ID: ${job.id.slice(-6)}</div>
+            <div style="display:flex;gap:6px">
+              <button data-id="${job.id}" class="btn ghost edit">Edit</button>
+              <button data-id="${job.id}" class="btn ghost delete">Delete</button>
+            </div>
+          </div>
+        `;
+
+        // adjust style using status classes
+        const badge = el.querySelector('.badge');
+        badge.className = 'badge';
+        // Add status specific styling by class on parent (handled by CSS left border & colours)
+
+        jobsList.appendChild(el);
+      });
+
+      // attach handlers
+      document.querySelectorAll('.edit').forEach(b=>b.addEventListener('click',ev=>{
+        const id = ev.currentTarget.dataset.id; loadIntoForm(id);
+      }));
+      document.querySelectorAll('.delete').forEach(b=>b.addEventListener('click',ev=>{
+        const id = ev.currentTarget.dataset.id; if(confirm('Delete this application?')) removeJob(id);
+      }));
+
+    }
+
+    // Helpers
+    function loadIntoForm(id){
+      const j = jobs.find(x=> x.id===id); if(!j) return;
+      jobIdEl.value = j.id;
+      companyEl.value = j.company;
+      roleEl.value = j.role;
+      dateEl.value = j.date || '';
+      statusEl.value = j.status;
+      notesEl.value = j.notes || '';
+      document.getElementById('formTitle').textContent = 'Edit Application';
+      saveBtn.textContent = 'Update';
+    }
+
+    function resetForm(){
+      jobIdEl.value = '';
+      appForm.reset();
+      document.getElementById('formTitle').textContent = 'Add Application';
+      saveBtn.textContent = 'Add';
+    }
+
+    function formatDate(d){
+      try{ const dt = new Date(d); if(isNaN(dt)) return d; return dt.toLocaleDateString(); }catch(e){return d}
+    }
+
+    function escapeHTML(s){ return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]); }
+
+    // Events
+    appForm.addEventListener('submit', e=>{
+      e.preventDefault();
+      const id = jobIdEl.value || uid();
+      const job = {
+        id,
+        company: companyEl.value.trim(),
+        role: roleEl.value.trim(),
+        date: dateEl.value || '',
+        status: statusEl.value,
+        notes: notesEl.value.trim()
+      };
+
+      if(jobIdEl.value){ updateJob(job); }
+      else{ addJob(job); }
+      resetForm();
+    });
+
+    resetBtn.addEventListener('click', e=>{ resetForm(); });
+    searchEl.addEventListener('input', renderJobs);
+    filterStatusEl.addEventListener('change', renderJobs);
+    sortByEl.addEventListener('change', renderJobs);
+
+    importSampleBtn.addEventListener('click', ()=>{
+      if(!confirm('Load sample demo data? This will append sample entries.')) return;
+      jobs = jobs.concat(sampleData()); saveJobs(); renderJobs();
+    });
+
+    clearAllBtn.addEventListener('click', ()=>{
+      if(!confirm('Clear all saved applications? This cannot be undone.')) return;
+      jobs = []; saveJobs(); renderJobs(); resetForm();
+    });
+
+    // Initialize
+    (function init(){ loadJobs(); if(jobs.length===0){ /* keep empty until user loads sample or adds */ }
+      renderJobs();
+    })();
+
+    // Expose for debugging if needed
+    window._jobsApp = { getJobs: ()=>jobs, saveJobs, loadJobs, renderJobs };
+  </script>
+</body>
+</html>
